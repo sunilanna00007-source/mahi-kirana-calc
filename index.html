@@ -269,10 +269,10 @@
   </div>
 
   <script>
-    // ====== APNA SUPABASE URL AUR ANON KEY YAHAN DAALEIN ======
+    // ====== SUPABASE PUBLISHABLE KEY ADDED (PROJECT URL APNA DAALEIN) ======
     const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
-    // ===========================================================
+    const SUPABASE_ANON_KEY = 'sb_publishable_0Ke4szz8ss4Tv1j-cX3PAw_X3vB6E8z';
+    // =====================================================================
 
     const sb = (SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20 && window.supabase)
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -316,7 +316,6 @@
       el.className = 'badge ' + cls;
     }
 
-    // ---- SUPABASE HELPERS ----
     async function cloudPull() {
       if (!sb) { setSyncStatus('Local Only', 'b-exp'); return; }
       try {
@@ -408,7 +407,7 @@
     $('syncBadge').onclick = () => { setSyncStatus('Syncing...', 'b-exp'); cloudPull(); };
     $('syncNowBtn').onclick = () => { setSyncStatus('Syncing...', 'b-exp'); cloudPull(); };
     $('pushLocalBtn').onclick = async () => {
-      if (!sb) return alert('Pehle SUPABASE_URL aur SUPABASE_ANON_KEY code mein daalein.');
+      if (!sb) return alert('Pehle SUPABASE_URL (https://...supabase.co) code mein daalein.');
       if (!confirm('Current phone ka saara stock & bills cloud par upload karein?')) return;
       setSyncStatus('Pushing...', 'b-exp');
       for (const it of state.items) await cloudUpsertItem(it);
@@ -418,7 +417,6 @@
       alert('Saara local data cloud par sync ho gaya!');
     };
 
-    // ---- APP LOGIC ----
     function daysUntil(dateStr) {
       if (!dateStr) return null;
       const now = new Date(); now.setHours(0, 0, 0, 0);
