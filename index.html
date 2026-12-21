@@ -295,7 +295,7 @@
     };
 
     let state = JSON.parse(safeGet(STORE_KEY) || 'null') || defaultState;
-    if (!Array.isArray(state.items)) state.items = defaultState.items;
+if (!Array.isArray(state.items)) state.items = defaultState.items;
     if (!Array.isArray(state.bills)) state.bills = [];
 
     let cart = [];
