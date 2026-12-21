@@ -269,10 +269,11 @@
   </div>
 
   <script>
-    // ====== SUPABASE PUBLISHABLE KEY ADDED (PROJECT URL APNA DAALEIN) ======
+    // ====== SUPABASE PUBLISHABLE KEY ADDED (SECRET KEY SECURITY KE LIYE NAHI DALI) ======
+    // Apna Project URL (https://xxxx.supabase.co) zaroor daalein:
     const SUPABASE_URL = 'YOUR_SUPABASE_URL';
     const SUPABASE_ANON_KEY = 'sb_publishable_0Ke4szz8ss4Tv1j-cX3PAw_X3vB6E8z';
-    // =====================================================================
+    // ================================================================================
 
     const sb = (SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20 && window.supabase)
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -295,7 +296,7 @@
     };
 
     let state = JSON.parse(safeGet(STORE_KEY) || 'null') || defaultState;
-if (!Array.isArray(state.items)) state.items = defaultState.items;
+    if (!Array.isArray(state.items)) state.items = defaultState.items;
     if (!Array.isArray(state.bills)) state.bills = [];
 
     let cart = [];
@@ -482,7 +483,7 @@ if (!Array.isArray(state.items)) state.items = defaultState.items;
       const items = mode === 'amount'
         ? [{ l: '₹10', v: '10' }, { l: '₹20', v: '20' }, { l: '₹50', v: '50' }, { l: '₹100', v: '100' }]
         : (isWeight
-            ? [{ l: '100g', v: '100', u: 'gm' }, { l: '250g', v: '250', u: 'gm' }, { l: '500g', v: '500', u: 'gm' }, { l: '1kg', v: '1', u: 'kg' }]
+        ? [{ l: '100g', v: '100', u: 'gm' }, { l: '250g', v: '250', u: 'gm' }, { l: '500g', v: '500', u: 'gm' }, { l: '1kg', v: '1', u: 'kg' }]
             : [{ l: '1 pc', v: '1', u: 'kg' }, { l: '2 pcs', v: '2', u: 'kg' }, { l: '5 pcs', v: '5', u: 'kg' }, { l: '10 pcs', v: '10', u: 'kg' }]);
       pr.innerHTML = '';
       items.forEach(p => {
@@ -868,3 +869,4 @@ if (!Array.isArray(state.items)) state.items = defaultState.items;
   </script>
 </body>
 </html>
+   
