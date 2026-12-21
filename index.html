@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mahi Kirana Store — Live Sync</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --blue: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { max-width: 100%; overflow-x: hidden; margin: 0; background: var(--bg); color: var(--text); }
+    body { padding: 8px 8px 70px; font-size: 13.5px; }
+    .app { max-width: 480px; margin: 0 auto; display: grid; gap: 8px; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--border); padding: 8px 10px; border-radius: 12px; gap: 6px; }
+    .header h1 { margin: 0; font-size: 0.98rem; }
+    .header .sub { font-size: 0.7rem; color: var(--muted); }
+    .alert-banner { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 7px 10px; border-radius: 10px; font-size: 0.76rem; display: none; line-height: 1.35; }
+    .tabs { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 6px 8px; z-index: 50; }
+    .tab-btn { background: var(--card2); color: var(--muted); border: 1px solid transparent; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+    .tab-btn.active { background: var(--accent); color: #052e16; }
+    .panel { display: none; gap: 8px; }
+    .panel.active { display: grid; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; min-width: 0; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    input, select, textarea { width: 100%; min-width: 0; background: #0b1120; color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 8px; font-size: 0.88rem; }
+    button { border: none; border-radius: 9px; padding: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #052e16; }
+    .btn-sec { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-wa { background: #16a34a; color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warn { background: var(--warn); color: #111827; }
+    .btn-sm { padding: 5px 7px; font-size: 0.74rem; border-radius: 7px; }
+    .lcd { background: #020617; border: 1.5px solid #334155; border-radius: 10px; padding: 8px 10px; text-align: right; }
+    .lcd-top { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); gap: 6px; }
+    .lcd-val { font-size: 1.5rem; font-weight: 800; color: #4ade80; margin: 2px 0; }
+    .lcd-info { font-size: 0.74rem; color: var(--blue); min-height: 1em; }
+    .chips { display: flex; gap: 5px; overflow-x: auto; padding: 3px 0; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: 0 0 auto; background: var(--card2); color: var(--text); border: 1px solid var(--border); padding: 5px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .chip.selected { background: var(--blue); color: #082f49; border-color: var(--blue); }
+    .mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .mode-btn { background: var(--card2); color: var(--muted); border: 1px solid var(--border); padding: 7px; font-size: 0.78rem; }
+    .mode-btn.active { background: var(--blue); color: #082f49; border-color: var(--blue); }
+    .numpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
+    .key { background: #1e293b; color: #f8fafc; font-size: 1.02rem; font-weight: 700; padding: 10px 4px; border-radius: 9px; border: 1px solid #334155; }
+    .key:active { background: #334155; }
+    .key.op { background: #0f172a; color: var(--blue); font-size: 0.86rem; }
+    .key.add { background: var(--accent); color: #052e16; font-size: 0.88rem; grid-row: span 2; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
+    .b-ok { background: #14532d; color: #86efac; }
+    .b-low { background: #7f1d1d; color: #fecaca; }
+    .b-exp { background: #78350f; color: #fde68a; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 5px; }
+    th, td { padding: 5px 3px; border-bottom: 1px solid var(--border); text-align: left; }
+    .stat-box { background: #0b1120; border: 1px solid var(--border); border-radius: 9px; padding: 7px; text-align: center; }
+    .stat-lbl { font-size: 0.68rem; color: var(--muted); }
+    .stat-val { font-size: 0.96rem; font-weight: 800; margin-top: 2px; }
+    .item-row { background: #0b1120; border: 1px solid var(--border); border-radius: 9px; padding: 8px; display: grid; gap: 5px; }
+    .muted { color: var(--muted); font-size: 0.72rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1>Mahi Kirana Store</h1>
+        <div class="sub">Billing, Stock & Expiry (2-Admin Live Sync)</div>
+      </div>
+      <div id="syncBadge" class="badge b-exp" title="Tap to refresh">Connecting...</div>
+    </div>
+
+    <div id="expiryBanner" class="alert-banner"></div>
+
+    <!-- BILLING PANEL -->
+    <div id="panel-bill" class="panel active">
+      <div class="card">
+        <input id="billSearch" placeholder="Item search karein (chaval, dal...)" />
+        <div id="itemChips" class="chips" style="margin-top:5px;"></div>
+
+        <div class="lcd" style="margin-top:6px;">
+          <div class="lcd-top">
+            <span id="lcdItemName">Item select karein</span>
+            <span id="lcdStock">Stock: --</span>
+          </div>
+          <div id="lcdValue" class="lcd-val">0</div>
+          <div id="lcdInfo" class="lcd-info"></div>
+        </div>
+
+        <div class="mode-toggle" style="margin-top:6px;">
+          <button type="button" id="modeAmtBtn" class="mode-btn active">By Amount (₹)</button>
+          <button type="button" id="modeQtyBtn" class="mode-btn">By Qty (kg/gm/pcs)</button>
+        </div>
+
+        <div id="unitRow" class="row" style="margin-top:5px; display:none;">
+          <select id="qtyUnit">
+            <option value="gm">gm / ml</option>
+            <option value="kg">kg / ltr / pcs</option>
+          </select>
+          <label class="muted" style="white-space:nowrap; display:flex; align-items:center; gap:4px;">
+            <input type="checkbox" id="applyLoose" checked style="width:auto;" /> Extra %
+          </label>
+        </div>
+
+        <div id="presetRow" class="grid4" style="margin-top:5px;"></div>
+
+        <div class="numpad">
+          <button type="button" class="key" data-k="7">7</button>
+          <button type="button" class="key" data-k="8">8</button>
+          <button type="button" class="key" data-k="9">9</button>
+          <button type="button" class="key op" data-k="BS">⌫</button>
+          <button type="button" class="key" data-k="4">4</button>
+          <button type="button" class="key" data-k="5">5</button>
+          <button type="button" class="key" data-k="6">6</button>
+          <button type="button" class="key op" data-k="C">C</button>
+          <button type="button" class="key" data-k="1">1</button>
+          <button type="button" class="key" data-k="2">2</button>
+          <button type="button" class="key" data-k="3">3</button>
+          <button type="button" class="key add" id="addToCartBtn">+ ADD</button>
+          <button type="button" class="key" data-k="0">0</button>
+          <button type="button" class="key" data-k="00">00</button>
+          <button type="button" class="key" data-k=".">.</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong>Current Bill</strong>
+          <span class="muted">Profit: <strong id="cartProfit" style="color:#4ade80;">₹0</strong></span>
+        </div>
+        <table>
+          <thead><tr><th>Item</th><th>Qty/Wt</th><th>₹</th><th></th></tr></thead>
+          <tbody id="cartBody"></tbody>
+        </table>
+
+        <div class="row" style="margin-top:6px;">
+          <input id="discVal" type="number" min="0" step="0.5" placeholder="Discount" style="flex:1;" />
+          <select id="discType" style="width:92px;">
+            <option value="amt">₹ Off</option>
+            <option value="pct">% Off</option>
+          </select>
+          <button type="button" id="roundBtn" class="btn-sec btn-sm">Round ₹</button>
+        </div>
+
+        <div class="row" style="justify-content:space-between; margin-top:7px; font-size:1rem;">
+          <strong>Total Bill</strong>
+          <strong id="cartTotal" style="color:#4ade80;">₹0</strong>
+        </div>
+
+        <div class="grid2" style="margin-top:7px;">
+          <button type="button" id="payCashBtn" class="mode-btn active">Cash / UPI</button>
+          <button type="button" id="payUdharBtn" class="mode-btn">Udhar (Khata)</button>
+        </div>
+
+        <div id="chuttaBox" style="margin-top:6px;">
+          <div class="grid4">
+            <button type="button" class="btn-sec btn-sm chutta-preset" data-v="exact">Exact</button>
+            <button type="button" class="btn-sec btn-sm chutta-preset" data-v="100">₹100</button>
+            <button type="button" class="btn-sec btn-sm chutta-preset" data-v="200">₹200</button>
+            <button type="button" class="btn-sec btn-sm chutta-preset" data-v="500">₹500</button>
+          </div>
+          <div class="row" style="margin-top:5px;">
+            <input id="cashReceived" type="number" placeholder="Cash mila (₹)" style="flex:1;" />
+            <div style="min-width:105px; text-align:right; font-size:0.82rem;">
+              Wapas: <strong id="changeDue" style="color:#f59e0b;">₹0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="udharBox" style="margin-top:6px; display:none;" class="grid2">
+          <input id="custName" placeholder="Customer naam" />
+          <input id="custPhone" placeholder="Mobile number" />
+        </div>
+
+        <div class="grid3" style="margin-top:8px;">
+          <button type="button" id="saveBillBtn" class="btn-primary">Save Bill</button>
+          <button type="button" id="copyWaBtn" class="btn-sec">Copy Bill</button>
+          <button type="button" id="shareWaBtn" class="btn-wa">WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STOCK PANEL -->
+    <div id="panel-stock" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <strong id="stockFormTitle">Stock Add / Edit</strong>
+          <span class="muted">Loose %: <input id="globalMargin" type="number" value="10" style="width:54px; padding:3px 5px; display:inline;" /></span>
+        </div>
+        <div class="grid2">
+          <input id="stName" placeholder="Saman naam (e.g. Chaval)" style="grid-column:1/-1;" />
+          <input id="stBuy" type="number" step="0.01" placeholder="Purchase rate (₹)" />
+          <input id="stSell" type="number" step="0.01" placeholder="Sell rate (₹)" />
+          <input id="stQty" type="number" step="0.001" placeholder="Stock qty" />
+          <select id="stUnit">
+            <option value="kg">kg</option>
+            <option value="pcs">pcs</option>
+            <option value="ltr">ltr</option>
+          </select>
+          <input id="stExpiry" type="date" title="Expiry Date (optional)" />
+          <input id="stMargin" type="number" placeholder="Loose % (optional)" />
+          <button type="button" id="saveStockBtn" class="btn-primary">Save Item</button>
+          <button type="button" id="cancelEditBtn" class="btn-sec" style="display:none;">Cancel Edit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <strong>Available Stock</strong>
+          <input id="stockSearch" placeholder="Search..." style="width:130px; padding:5px 7px;" />
+        </div>
+        <div id="stockList" style="display:grid; gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- REPORTS PANEL -->
+    <div id="panel-reports" class="panel">
+      <div class="card">
+        <div class="grid3">
+          <div class="stat-box"><div class="stat-lbl">Today Sales</div><div id="repSales" class="stat-val" style="color:#4ade80;">₹0</div></div>
+          <div class="stat-box"><div class="stat-lbl">Today Profit</div><div id="repProfit" class="stat-val" style="color:#38bdf8;">₹0</div></div>
+          <div class="stat-box"><div class="stat-lbl">Pending Udhar</div><div id="repUdhar" class="stat-val" style="color:#f59e0b;">₹0</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Pending Udhar Khata</strong>
+        <div id="udharList" style="display:grid; gap:6px; margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
+        <strong>Recent Bills (Cancel to Restore Stock)</strong>
+        <div id="billsList" style="display:grid; gap:6px; margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
+        <strong>Cloud Sync & Backup</strong>
+        <div class="grid2" style="margin-top:6px;">
+          <button type="button" id="syncNowBtn" class="btn-primary">Sync Now</button>
+          <button type="button" id="pushLocalBtn" class="btn-warn">Push Local to Cloud</button>
+          <button type="button" id="exportBtn" class="btn-sec">Download JSON</button>
+          <label class="btn-sec" style="text-align:center; padding:8px; border-radius:9px; cursor:pointer; font-weight:700; font-size:0.82rem;">
+            Restore JSON <input type="file" id="importFile" accept=".json" style="display:none;" />
+          </label>
+        </div>
+        <button type="button" id="resetBtn" class="btn-danger" style="width:100%; margin-top:6px;">Reset All Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM TABS -->
+  <div class="tabs" id="tabBar">
+    <button type="button" class="tab-btn active" data-tab="bill">🧮 Billing</button>
+    <button type="button" class="tab-btn" data-tab="stock">📦 Stock</button>
+    <button type="button" class="tab-btn" data-tab="reports">📊 Reports</button>
+  </div>
+
+  <script>
+    // ====== APNA SUPABASE URL AUR ANON KEY YAHAN DAALEIN ======
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    // ===========================================================
+
+    const sb = (SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20 && window.supabase)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const STORE_KEY = 'mahi_kirana_offline_v3';
+    const memoryFallback = {};
+    function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return memoryFallback[k] || null; } }
+    function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { memoryFallback[k] = v; } }
+
+    const defaultState = {
+      globalMargin: 10,
+      items: [
+        { id: '1', name: 'Chaval', buy: 42, sell: 50, qty: 25, unit: 'kg', expiry: '', margin: '' },
+        { id: '2', name: 'Toor Dal', buy: 115, sell: 130, qty: 10, unit: 'kg', expiry: '', margin: '' },
+        { id: '3', name: 'Cheeni', buy: 38, sell: 44, qty: 15, unit: 'kg', expiry: '', margin: '' },
+        { id: '4', name: 'Parle-G', buy: 4.2, sell: 5, qty: 40, unit: 'pcs', expiry: '', margin: '' }
+      ],
+      bills: []
+    };
+
+    let state = JSON.parse(safeGet(STORE_KEY) || 'null') || defaultState;
+    if (!Array.isArray(state.items)) state.items = defaultState.items;
+    if (!Array.isArray(state.bills)) state.bills = [];
+
+    let cart = [];
+    let selectedId = state.items[0]?.id || null;
+    let mode = 'amount';
+    let payType = 'cash';
+    let calcInput = '';
+    let editId = null;
+    let roundOff = 0;
+
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => '₹' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
+    const saveLocal = () => safeSet(STORE_KEY, JSON.stringify(state));
+
+    function setSyncStatus(label, cls) {
+      const el = $('syncBadge');
+      el.textContent = label;
+      el.className = 'badge ' + cls;
+    }
+
+    // ---- SUPABASE HELPERS ----
+    async function cloudPull() {
+      if (!sb) { setSyncStatus('Local Only', 'b-exp'); return; }
+      try {
+        const [itRes, bRes, mRes] = await Promise.all([
+          sb.from('kirana_items').select('*'),
+          sb.from('kirana_bills').select('*').order('date', { ascending: false }).limit(200),
+          sb.from('kirana_meta').select('*').eq('id', 'main').maybeSingle()
+        ]);
+        if (itRes.error) throw itRes.error;
+        if (itRes.data && itRes.data.length) {
+          state.items = itRes.data.map(r => ({
+            id: r.id, name: r.name, buy: Number(r.buy), sell: Number(r.sell),
+            qty: Number(r.qty), unit: r.unit, expiry: r.expiry || '', margin: r.margin ?? ''
+          }));
+        }
+        if (bRes.data) {
+          state.bills = bRes.data.map(r => ({
+            id: r.id, date: r.date, items: r.items || [], discount: Number(r.discount || 0),
+            total: Number(r.total || 0), profit: Number(r.profit || 0),
+            payType: r.pay_type || 'cash', paid: !!r.paid, paidAmt: Number(r.paid_amt || 0),
+            custName: r.cust_name || 'Customer', custPhone: r.cust_phone || ''
+          }));
+        }
+        if (mRes.data && mRes.data.global_margin !== undefined) {
+          state.globalMargin = Number(mRes.data.global_margin);
+          $('globalMargin').value = state.globalMargin;
+        }
+        if (!state.items.some(i => i.id === selectedId)) selectedId = state.items[0]?.id || null;
+        saveLocal();
+        renderAlerts(); renderChips(); renderPresets(); updateLCD();
+        if ($('panel-stock').classList.contains('active')) renderStock();
+        if ($('panel-reports').classList.contains('active')) renderReports();
+        setSyncStatus('Live Sync', 'b-ok');
+      } catch (e) {
+        console.warn('Cloud pull error:', e);
+        setSyncStatus('Offline', 'b-low');
+      }
+    }
+
+    async function cloudUpsertItem(it) {
+      if (!sb) return;
+      try {
+        await sb.from('kirana_items').upsert({
+          id: it.id, name: it.name, buy: it.buy, sell: it.sell,
+          qty: it.qty, unit: it.unit, expiry: it.expiry || '', margin: it.margin === '' ? '' : String(it.margin),
+          updated_at: new Date().toISOString()
+        });
+        setSyncStatus('Live Sync', 'b-ok');
+      } catch (e) { setSyncStatus('Offline', 'b-low'); }
+    }
+
+    async function cloudDeleteItem(id) {
+      if (!sb) return;
+      try { await sb.from('kirana_items').delete().eq('id', id); } catch (e) {}
+    }
+
+    async function cloudUpsertBill(b) {
+      if (!sb) return;
+      try {
+        await sb.from('kirana_bills').upsert({
+          id: b.id, date: b.date, items: b.items, discount: b.discount || 0,
+          total: b.total, profit: b.profit, pay_type: b.payType,
+          paid: !!b.paid, paid_amt: b.paidAmt || 0,
+          cust_name: b.custName || 'Customer', cust_phone: b.custPhone || ''
+        });
+        setSyncStatus('Live Sync', 'b-ok');
+      } catch (e) { setSyncStatus('Offline', 'b-low'); }
+    }
+
+    async function cloudDeleteBill(id) {
+      if (!sb) return;
+      try { await sb.from('kirana_bills').delete().eq('id', id); } catch (e) {}
+    }
+
+    async function cloudSaveMargin(val) {
+      if (!sb) return;
+      try { await sb.from('kirana_meta').upsert({ id: 'main', global_margin: val }); } catch (e) {}
+    }
+
+    function subscribeRealtime() {
+      if (!sb) return;
+      sb.channel('kirana-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kirana_items' }, () => cloudPull())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kirana_bills' }, () => cloudPull())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kirana_meta' }, () => cloudPull())
+        .subscribe();
+    }
+
+    $('syncBadge').onclick = () => { setSyncStatus('Syncing...', 'b-exp'); cloudPull(); };
+    $('syncNowBtn').onclick = () => { setSyncStatus('Syncing...', 'b-exp'); cloudPull(); };
+    $('pushLocalBtn').onclick = async () => {
+      if (!sb) return alert('Pehle SUPABASE_URL aur SUPABASE_ANON_KEY code mein daalein.');
+      if (!confirm('Current phone ka saara stock & bills cloud par upload karein?')) return;
+      setSyncStatus('Pushing...', 'b-exp');
+      for (const it of state.items) await cloudUpsertItem(it);
+      for (const b of state.bills) await cloudUpsertBill(b);
+      await cloudSaveMargin(state.globalMargin);
+      setSyncStatus('Live Sync', 'b-ok');
+      alert('Saara local data cloud par sync ho gaya!');
+    };
+
+    // ---- APP LOGIC ----
+    function daysUntil(dateStr) {
+      if (!dateStr) return null;
+      const now = new Date(); now.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+    }
+
+    function isLowStock(it) {
+      const q = Number(it.qty || 0);
+      return it.unit === 'pcs' ? q <= 10 : q <= 3;
+    }
+
+    function renderAlerts() {
+      const expAlerts = [], lowAlerts = [];
+      state.items.forEach(it => {
+        const d = daysUntil(it.expiry);
+        if (d !== null && d <= 8) expAlerts.push(d < 0 ? `${it.name} (EXPIRED)` : `${it.name} (${d}d)`);
+        if (isLowStock(it)) lowAlerts.push(`${it.name} (${Number(it.qty).toFixed(it.unit === 'pcs' ? 0 : 2)}${it.unit})`);
+      });
+      const b = $('expiryBanner');
+      const parts = [];
+      if (expAlerts.length) parts.push(`<strong>⚠ Expiry:</strong> ${expAlerts.join(', ')}`);
+      if (lowAlerts.length) parts.push(`<strong>📉 Low Stock:</strong> ${lowAlerts.join(', ')}`);
+      if (parts.length) { b.style.display = 'block'; b.innerHTML = parts.join(' &nbsp;|&nbsp; '); }
+      else { b.style.display = 'none'; }
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const target = $('panel-' + name);
+      if (target) target.classList.add('active');
+      if (name === 'stock') renderStock();
+      if (name === 'reports') renderReports();
+      if (name === 'bill') { renderChips(); renderPresets(); updateLCD(); }
+    }
+
+    $('tabBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
+    });
+
+    function getSelectedItem() { return state.items.find(i => i.id === selectedId) || null; }
+
+    function renderChips() {
+      const q = ($('billSearch').value || '').toLowerCase();
+      const box = $('itemChips');
+      box.innerHTML = '';
+      state.items.filter(i => i.name.toLowerCase().includes(q)).forEach(it => {
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'chip' + (it.id === selectedId ? ' selected' : '');
+        c.textContent = `${it.name} (${fmt(it.sell)}/${it.unit})`;
+        c.onclick = () => { selectedId = it.id; calcInput = ''; renderChips(); renderPresets(); updateLCD(); };
+        box.appendChild(c);
+      });
+    }
+
+    function renderPresets() {
+      const pr = $('presetRow');
+      const it = getSelectedItem();
+      const isWeight = it && (it.unit === 'kg' || it.unit === 'ltr');
+      const items = mode === 'amount'
+        ? [{ l: '₹10', v: '10' }, { l: '₹20', v: '20' }, { l: '₹50', v: '50' }, { l: '₹100', v: '100' }]
+        : (isWeight
+            ? [{ l: '100g', v: '100', u: 'gm' }, { l: '250g', v: '250', u: 'gm' }, { l: '500g', v: '500', u: 'gm' }, { l: '1kg', v: '1', u: 'kg' }]
+            : [{ l: '1 pc', v: '1', u: 'kg' }, { l: '2 pcs', v: '2', u: 'kg' }, { l: '5 pcs', v: '5', u: 'kg' }, { l: '10 pcs', v: '10', u: 'kg' }]);
+      pr.innerHTML = '';
+      items.forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn-sec btn-sm'; b.textContent = p.l;
+        b.onclick = () => { calcInput = p.v; if (p.u) $('qtyUnit').value = p.u; updateLCD(); };
+        pr.appendChild(b);
+      });
+    }
+
+    function computeLine(it, valNum) {
+      if (!it || valNum <= 0) return null;
+      const isWeight = it.unit === 'kg' || it.unit === 'ltr';
+      const marginPct = it.margin !== '' && it.margin !== undefined ? Number(it.margin) : Number(state.globalMargin || 0);
+      const effSell = it.sell * (1 + marginPct / 100);
+      if (mode === 'amount') {
+        const useMargin = isWeight && valNum < it.sell;
+        const rate = useMargin ? effSell : it.sell;
+        const deduct = valNum / rate;
+        const normalWt = valNum / it.sell;
+        return {
+          amount: valNum, deduct,
+          label: isWeight ? `${Math.round(deduct * 1000)} ${it.unit === 'kg' ? 'gm' : 'ml'}` : `${deduct.toFixed(2)} ${it.unit}`,
+          info: isWeight
+            ? `Give ${Math.round(deduct * 1000)}${it.unit === 'kg' ? 'gm' : 'ml'}` + (useMargin ? ` (Normal ${Math.round(normalWt * 1000)}, +${marginPct}%)` : '')
+            : `Qty: ${deduct.toFixed(2)} ${it.unit}`,
+          profit: valNum - deduct * it.buy
+        };
+      } else {
+        const unitSel = $('qtyUnit').value;
+        const deduct = (isWeight && unitSel === 'gm') ? (valNum / 1000) : valNum;
+        const isSmall = isWeight && deduct < 0.5 && $('applyLoose').checked;
+        const rate = isSmall ? effSell : it.sell;
+        const amount = deduct * rate;
+        const label = (isWeight && unitSel === 'gm') ? `${valNum} ${it.unit === 'kg' ? 'gm' : 'ml'}` : `${valNum} ${it.unit}`;
+        return { amount, deduct, label, info: `Bill: ${fmt(amount)}` + (isSmall ? ` (+${marginPct}% loose)` : ''), profit: amount - deduct * it.buy };
+      }
+    }
+
+    function updateLCD() {
+      const it = getSelectedItem();
+      $('lcdItemName').textContent = it ? `${it.name} (${fmt(it.sell)}/${it.unit})` : 'Item select karein';
+      $('lcdStock').textContent = it ? `Stock: ${Number(it.qty).toFixed(it.unit === 'pcs' ? 0 : 3)} ${it.unit}` : 'Stock: --';
+      $('lcdValue').textContent = (mode === 'amount' ? '₹' : '') + (calcInput || '0');
+      const res = computeLine(it, parseFloat(calcInput) || 0);
+      $('lcdInfo').textContent = res ? res.info : '';
+    }
+
+    $('billSearch').addEventListener('input', renderChips);
+    $('modeAmtBtn').onclick = () => { mode = 'amount'; $('modeAmtBtn').classList.add('active'); $('modeQtyBtn').classList.remove('active'); $('unitRow').style.display = 'none'; calcInput = ''; renderPresets(); updateLCD(); };
+    $('modeQtyBtn').onclick = () => { mode = 'qty'; $('modeQtyBtn').classList.add('active'); $('modeAmtBtn').classList.remove('active'); $('unitRow').style.display = 'flex'; calcInput = ''; renderPresets(); updateLCD(); };
+    $('qtyUnit').onchange = updateLCD;
+    $('applyLoose').onchange = updateLCD;
+
+    document.querySelectorAll('.key[data-k]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.k;
+        if (k === 'C') calcInput = '';
+        else if (k === 'BS') calcInput = calcInput.slice(0, -1);
+        else if (k === '.' && calcInput.includes('.')) return;
+        else calcInput += k;
+        updateLCD();
+      });
+    });
+
+    $('addToCartBtn').onclick = () => {
+      const it = getSelectedItem();
+      const val = parseFloat(calcInput) || 0;
+      if (!it || val <= 0) return;
+      const line = computeLine(it, val);
+      if (line.deduct > it.qty + 0.0001) return alert(`Stock kam hai! Available: ${it.qty} ${it.unit}`);
+      cart.push({ id: it.id, name: it.name, label: line.label, deduct: line.deduct, amount: line.amount, profit: line.profit });
+      calcInput = ''; roundOff = 0; updateLCD(); renderCart();
+    };
+
+    function getBillTotals() {
+      const sub = cart.reduce((s, c) => s + c.amount, 0);
+      const rawProfit = cart.reduce((s, c) => s + c.profit, 0);
+      const dVal = Math.max(0, parseFloat($('discVal').value) || 0);
+      const discount = $('discType').value === 'pct' ? Math.min(sub, sub * dVal / 100) : Math.min(sub, dVal);
+      const total = Math.max(0, sub - discount + roundOff);
+      const profit = rawProfit - discount + roundOff;
+      return { sub, discount, total, profit };
+    }
+
+    function renderCart() {
+      const tb = $('cartBody'); tb.innerHTML = '';
+      cart.forEach((c, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${c.name}</td><td>${c.label}</td><td>${fmt(c.amount)}</td><td><button type="button" class="btn-danger btn-sm" onclick="removeCart(${idx})">X</button></td>`;
+        tb.appendChild(tr);
+      });
+      const { total, profit } = getBillTotals();
+      $('cartTotal').textContent = fmt(total);
+      $('cartProfit').textContent = fmt(profit);
+      calcChange();
+    }
+
+    window.removeCart = (i) => { cart.splice(i, 1); roundOff = 0; renderCart(); };
+    $('discVal').addEventListener('input', renderCart);
+    $('discType').addEventListener('change', renderCart);
+    $('roundBtn').onclick = () => {
+      const sub = cart.reduce((s, c) => s + c.amount, 0);
+      const dVal = Math.max(0, parseFloat($('discVal').value) || 0);
+      const disc = $('discType').value === 'pct' ? sub * dVal / 100 : dVal;
+      const base = Math.max(0, sub - disc);
+      roundOff = Math.round(base) - base;
+      renderCart();
+    };
+
+    function calcChange() {
+      const { total } = getBillTotals();
+      const got = parseFloat($('cashReceived').value) || 0;
+      $('changeDue').textContent = got >= total && total > 0 ? fmt(got - total) : '₹0';
+    }
+
+    $('cashReceived').addEventListener('input', calcChange);
+    document.querySelectorAll('.chutta-preset').forEach(b => {
+      b.onclick = () => {
+        const { total } = getBillTotals();
+        $('cashReceived').value = b.dataset.v === 'exact' ? total.toFixed(2) : b.dataset.v;
+        calcChange();
+      };
+    });
+
+    $('payCashBtn').onclick = () => { payType = 'cash'; $('payCashBtn').classList.add('active'); $('payUdharBtn').classList.remove('active'); $('chuttaBox').style.display = 'block'; $('udharBox').style.display = 'none'; };
+    $('payUdharBtn').onclick = () => { payType = 'udhar'; $('payUdharBtn').classList.add('active'); $('payCashBtn').classList.remove('active'); $('chuttaBox').style.display = 'none'; $('udharBox').style.display = 'grid'; };
+
+    function buildWaText(items, total, cust, discount) {
+      const lines = ['*Mahi Kirana Store - Bill*'];
+      if (cust) lines.push(`Customer: ${cust}`);
+      items.forEach((c, i) => lines.push(`${i + 1}. ${c.name} (${c.label}) - ${fmt(c.amount)}`));
+      if (discount > 0) lines.push(`Discount: -${fmt(discount)}`);
+      lines.push(`*Total: ${fmt(total)}*`);
+      return lines.join('\n');
+    }
+
+    $('copyWaBtn').onclick = async () => {
+      if (!cart.length) return;
+      const { total, discount } = getBillTotals();
+      const txt = buildWaText(cart, total, $('custName').value.trim(), discount);
+      try { await navigator.clipboard.writeText(txt); alert('Bill copy ho gaya!'); } catch (e) { prompt('Copy bill:', txt); }
+    };
+
+    $('shareWaBtn').onclick = () => {
+      if (!cart.length) return alert('Pehle bill mein item jodein.');
+      const { total, discount } = getBillTotals();
+      const phone = $('custPhone').value.trim().replace(/\D/g, '');
+      const txt = encodeURIComponent(buildWaText(cart, total, $('custName').value.trim(), discount));
+      const url = phone ? `https://wa.me/91${phone.slice(-10)}?text=${txt}` : `https://wa.me/?text=${txt}`;
+      window.open(url, '_blank');
+    };
+
+    $('saveBillBtn').onclick = async () => {
+      if (!cart.length) return alert('Pehle bill mein item jodein.');
+      const { total, profit, discount } = getBillTotals();
+      const updatedItems = [];
+      cart.forEach(c => {
+        const it = state.items.find(x => x.id === c.id);
+        if (it) {
+          it.qty = Math.max(0, Number((it.qty - c.deduct).toFixed(4)));
+          updatedItems.push(it);
+        }
+      });
+      const bill = {
+        id: Date.now().toString(),
+        date: new Date().toISOString(),
+        items: cart, discount, total, profit,
+        payType, paid: payType === 'cash',
+        paidAmt: payType === 'cash' ? total : 0,
+        custName: $('custName').value.trim() || 'Customer',
+        custPhone: $('custPhone').value.trim() || ''
+      };
+      state.bills.unshift(bill);
+      cart = []; roundOff = 0; $('discVal').value = ''; $('cashReceived').value = ''; $('custName').value = ''; $('custPhone').value = '';
+      saveLocal(); renderCart(); renderChips(); updateLCD(); renderAlerts();
+      await Promise.all([cloudUpsertBill(bill), ...updatedItems.map(cloudUpsertItem)]);
+      alert('Bill save ho gaya aur stock sync ho gaya!');
+    };
+
+    // STOCK
+    $('globalMargin').value = state.globalMargin;
+    $('globalMargin').onchange = () => {
+      state.globalMargin = parseFloat($('globalMargin').value) || 0;
+      saveLocal(); cloudSaveMargin(state.globalMargin);
+    };
+    $('stockSearch').addEventListener('input', renderStock);
+
+    function resetStockForm() {
+      editId = null;
+      $('stockFormTitle').textContent = 'Stock Add / Edit';
+      $('saveStockBtn').textContent = 'Save Item';
+      $('cancelEditBtn').style.display = 'none';
+      ['stName', 'stBuy', 'stSell', 'stQty', 'stExpiry', 'stMargin'].forEach(id => $(id).value = '');
+      $('stUnit').value = 'kg';
+    }
+    $('cancelEditBtn').onclick = resetStockForm;
+
+    $('saveStockBtn').onclick = async () => {
+      const name = $('stName').value.trim();
+      const buy = parseFloat($('stBuy').value) || 0;
+      const sell = parseFloat($('stSell').value) || 0;
+      const qty = parseFloat($('stQty').value) || 0;
+      const unit = $('stUnit').value;
+      const expiry = $('stExpiry').value;
+      const margin = $('stMargin').value;
+      if (!name || sell <= 0) return alert('Saman ka naam aur sell rate daalein.');
+
+      let targetItem;
+      if (editId) {
+        targetItem = state.items.find(x => x.id === editId);
+        if (targetItem) Object.assign(targetItem, { name, buy, sell, qty, unit, expiry, margin });
+      } else {
+        targetItem = { id: Date.now().toString(), name, buy, sell, qty, unit, expiry, margin };
+        state.items.unshift(targetItem);
+        if (!selectedId) selectedId = targetItem.id;
+      }
+      saveLocal(); resetStockForm(); renderStock(); renderChips(); updateLCD(); renderAlerts();
+      if (targetItem) await cloudUpsertItem(targetItem);
+    };
+
+    window.editItem = (id) => {
+      const it = state.items.find(x => x.id === id); if (!it) return;
+      editId = it.id;
+      $('stockFormTitle').textContent = 'Edit: ' + it.name;
+      $('saveStockBtn').textContent = 'Update Item';
+      $('cancelEditBtn').style.display = 'block';
+      $('stName').value = it.name; $('stBuy').value = it.buy; $('stSell').value = it.sell;
+      $('stQty').value = it.qty; $('stUnit').value = it.unit; $('stExpiry').value = it.expiry || ''; $('stMargin').value = it.margin ?? '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.addStockQuick = async (id, delta) => {
+      const it = state.items.find(x => x.id === id); if (!it) return;
+      it.qty = Math.max(0, Number((it.qty + delta).toFixed(4)));
+      saveLocal(); renderStock(); updateLCD(); renderAlerts();
+      await cloudUpsertItem(it);
+    };
+
+    window.deleteItem = async (id) => {
+      if (!confirm('Yeh item delete karna hai?')) return;
+      state.items = state.items.filter(x => x.id !== id);
+      if (selectedId === id) selectedId = state.items[0]?.id || null;
+      saveLocal(); renderStock(); renderChips(); updateLCD(); renderAlerts();
+      await cloudDeleteItem(id);
+    };
+
+    function renderStock() {
+      const q = ($('stockSearch').value || '').toLowerCase();
+      const box = $('stockList'); box.innerHTML = '';
+      state.items.filter(i => i.name.toLowerCase().includes(q)).forEach(it => {
+        const d = daysUntil(it.expiry);
+        const expBadge = d === null ? '' : (d < 0 ? '<span class="badge b-exp">EXPIRED</span>' : (d <= 8 ? `<span class="badge b-exp">${d}d</span>` : ''));
+        const lowBadge = isLowStock(it) ? '<span class="badge b-low">LOW</span>' : '<span class="badge b-ok">OK</span>';
+        const step = it.unit === 'pcs' ? 10 : 1;
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        div.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <strong>${it.name}</strong>
+            <div class="row">${lowBadge} ${expBadge}</div>
+          </div>
+          <div class="muted">Buy ${fmt(it.buy)} | Sell ${fmt(it.sell)}/${it.unit} | Stock: <strong>${Number(it.qty).toFixed(it.unit === 'pcs' ? 0 : 3)} ${it.unit}</strong></div>
+          <div class="row">
+            <button type="button" class="btn-sec btn-sm" onclick="addStockQuick('${it.id}', ${step})">+${step}${it.unit}</button>
+            <button type="button" class="btn-sec btn-sm" onclick="editItem('${it.id}')">Edit</button>
+            <button type="button" class="btn-danger btn-sm" onclick="deleteItem('${it.id}')">Del</button>
+          </div>`;
+        box.appendChild(div);
+      });
+    }
+
+    // REPORTS
+    function renderReports() {
+      const today = new Date().toISOString().slice(0, 10);
+      let sales = 0, profit = 0, pendingUdhar = 0;
+      const uBox = $('udharList'), bBox = $('billsList');
+      uBox.innerHTML = ''; bBox.innerHTML = '';
+
+      state.bills.forEach((b, idx) => {
+        if ((b.date || '').slice(0, 10) === today) { sales += Number(b.total || 0); profit += Number(b.profit || 0); }
+        const paidAmt = Number(b.paidAmt || (b.paid ? b.total : 0));
+        const due = Math.max(0, Number(b.total || 0) - paidAmt);
+
+        if (b.payType === 'udhar' && !b.paid && due > 0) {
+          pendingUdhar += due;
+          const u = document.createElement('div'); u.className = 'item-row';
+          u.innerHTML = `
+            <div class="row" style="justify-content:space-between;"><strong>${b.custName}</strong><strong style="color:#f59e0b;">${fmt(due)}</strong></div>
+            <div class="muted">${b.custPhone || 'No phone'} • Bill ${fmt(b.total)}</div>
+            <div class="row">
+              <button type="button" class="btn-primary btn-sm" onclick="markPaid('${b.id}')">Full Paid</button>
+              <button type="button" class="btn-warn btn-sm" onclick="partialPay('${b.id}')">Partial Pay</button>
+            </div>`;
+          uBox.appendChild(u);
+        }
+
+        const r = document.createElement('div'); r.className = 'item-row';
+        r.innerHTML = `
+          <div class="row" style="justify-content:space-between;"><strong>${fmt(b.total)}</strong><span class="badge ${b.paid ? 'b-ok' : 'b-low'}">${b.payType.toUpperCase()}</span></div>
+          <div class="muted">${(b.date || '').replace('T', ' ').slice(0, 16)} • ${(b.items || []).map(x => x.name).join(', ')}</div>
+          <button type="button" class="btn-danger btn-sm" onclick="cancelBill(${idx})">Cancel & Restore Stock</button>`;
+        bBox.appendChild(r);
+      });
+
+      if (!uBox.innerHTML) uBox.innerHTML = '<div class="muted">Koi pending udhar nahi hai.</div>';
+      if (!bBox.innerHTML) bBox.innerHTML = '<div class="muted">Abhi tak koi bill nahi hai.</div>';
+      $('repSales').textContent = fmt(sales);
+      $('repProfit').textContent = fmt(profit);
+      $('repUdhar').textContent = fmt(pendingUdhar);
+    }
+
+    window.markPaid = async (id) => {
+      const b = state.bills.find(x => x.id === id); if (!b) return;
+      b.paid = true; b.paidAmt = b.total;
+      saveLocal(); renderReports(); await cloudUpsertBill(b);
+    };
+
+    window.partialPay = async (id) => {
+      const b = state.bills.find(x => x.id === id); if (!b) return;
+      const due = Math.max(0, b.total - Number(b.paidAmt || 0));
+      const inp = prompt(`Pending: ${fmt(due)}. Kitna mila (₹)?`);
+      const amt = parseFloat(inp);
+      if (!amt || amt <= 0) return;
+      b.paidAmt = Number(b.paidAmt || 0) + amt;
+      if (b.paidAmt >= b.total - 0.01) { b.paid = true; b.paidAmt = b.total; }
+      saveLocal(); renderReports(); await cloudUpsertBill(b);
+    };
+
+    window.cancelBill = async (idx) => {
+      const b = state.bills[idx];
+      if (!b || !confirm('Bill cancel karke stock restore karna hai?')) return;
+      const restored = [];
+      (b.items || []).forEach(c => {
+        const it = state.items.find(x => x.id === c.id);
+        if (it) {
+          it.qty = Number((it.qty + c.deduct).toFixed(4));
+          restored.push(it);
+        }
+      });
+      state.bills.splice(idx, 1);
+      saveLocal(); renderReports(); renderChips(); updateLCD(); renderAlerts();
+      await Promise.all([cloudDeleteBill(b.id), ...restored.map(cloudUpsertItem)]);
+    };
+
+    $('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `mahi-kirana-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+
+    $('importFile').onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          state = JSON.parse(r.result);
+          selectedId = state.items?.[0]?.id || null;
+          saveLocal(); renderAlerts(); renderChips(); renderPresets(); updateLCD(); renderReports();
+          alert('Backup restore ho gaya! Ab "Push Local to Cloud" dabayein.');
+        } catch (err) { alert('Invalid backup file.'); }
+      };
+      r.readAsText(f);
+    };
+
+    $('resetBtn').onclick = () => {
+      if (!confirm('Local data reset karna hai?')) return;
+      state = JSON.parse(JSON.stringify(defaultState));
+      cart = []; roundOff = 0; selectedId = state.items[0]?.id || null;
+      saveLocal(); renderAlerts(); renderChips(); renderPresets(); updateLCD(); renderCart(); renderReports();
+    };
+
+    // Init
+    renderAlerts();
+    renderChips();
+    renderPresets();
+    updateLCD();
+    renderCart();
+    cloudPull();
+    subscribeRealtime();
+  </script>
+</body>
+</html>
